@@ -64,6 +64,13 @@
       });
     });
     groups.forEach(assignFamilies);
+    groups.forEach((g) =>
+      g.services.forEach((s) => {
+        const slot = SLOT_RULES.find(([, re]) => re.test(s.name));
+        s.slot = slot ? `slot|${slot[0]}` : s.family || "";
+        s.slotText = slot ? slot[2] : "";
+      })
+    );
     return groups.filter((g) => g.services.length);
   }
 
@@ -119,6 +126,15 @@
     "Базовий догляд BDR",
     "Зняття гель-лаку",
   ]);
+
+  /**
+   * Послуги, які за один візит роблять лише раз, навіть якщо це різні рядки прайсу:
+   * жіноча й підліткова стрижка разом — дивно, тому друга замінює першу.
+   */
+  const SLOT_RULES = [
+    ["Стрижка", /стрижк/i, "за один візит — одна стрижка"],
+    ["Миття голови", /^Миття голови/i, "за один візит — одне миття голови"],
+  ];
 
   const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -197,7 +213,25 @@
         families.get(s.family).members.push(s);
       })
     );
-    families.forEach((f) => f.members.sort((a, b) => a.optionOrder - b.optionOrder));
+    families.forEach((f) => {
+      f.members.sort((a, b) => a.optionOrder - b.optionOrder);
+      // «Не знаю, яку обрати»: довжину чи вид процедури підкаже майстер на консультації
+      const first = f.members[0];
+      const timed = f.members.map((m) => m.minutes).filter(Boolean);
+      f.consult = {
+        id: `${first.id}-consult`,
+        name: `${f.title} — варіант підкаже майстер`,
+        price: Math.min(...f.members.map((m) => m.price)),
+        minutes: timed.length ? Math.min(...timed) : 0,
+        undecided: true,
+        family: f.key,
+        slot: first.slot,
+        slotText: first.slotText,
+        option: "Підкаже майстер",
+        group: first.group,
+      };
+      byId.set(f.consult.id, f.consult);
+    });
     const expanded = new Set(); // відкриті у вікні вибору процедури з варіантами
 
     function setError(input, box, message) {
@@ -222,8 +256,8 @@
       const service = byId.get(id);
       if (!service) return MSG.noService;
       if (selected.some((s) => s.id === service.id)) return MSG.duplicate;
-      // інший варіант тієї самої процедури (інша довжина, зона, техніка) — замінюємо, а не додаємо
-      const sameFamily = service.family ? selected.findIndex((s) => s.family === service.family) : -1;
+      // інший варіант тієї самої процедури (довжина, зона, техніка) або друга стрижка — замінюємо, а не додаємо
+      const sameFamily = service.slot ? selected.findIndex((s) => s.slot === service.slot) : -1;
       if (sameFamily !== -1) {
         selected[sameFamily] = service;
         showServiceError("");
@@ -274,7 +308,9 @@
           title.textContent = s.name;
           const meta = document.createElement("p");
           meta.className = "text-stone-300";
-          meta.textContent = [formatUAH(s.price), s.minutes ? formatDuration(s.minutes) : "час уточнюється"].join(" · ");
+          meta.textContent = s.undecided
+            ? `від ${formatUAH(s.price)} · уточнить майстер`
+            : [formatUAH(s.price), s.minutes ? formatDuration(s.minutes) : "час уточнюється"].join(" · ");
           info.append(title, meta);
           const del = document.createElement("button");
           del.type = "button";
@@ -290,10 +326,11 @@
 
       const total = selected.reduce((sum, s) => sum + s.price, 0);
       const minutes = selected.reduce((sum, s) => sum + s.minutes, 0);
-      const unknownTime = selected.some((s) => !s.minutes);
+      const unknownTime = selected.some((s) => !s.minutes || s.undecided);
+      const approx = selected.some((s) => s.undecided) ? "від " : ""; // ціну уточнить майстер
       el.count.textContent = String(selected.length);
       el.duration.textContent = selected.length ? formatDuration(minutes) + (unknownTime ? " + уточнюється" : "") : "—";
-      el.total.textContent = formatUAH(total);
+      el.total.textContent = approx + formatUAH(total);
 
       const recipient = recipientValue();
       if (el.recipient) setError(el.recipient, el.recipientError, recipient.error || "");
@@ -321,9 +358,15 @@
 
     const normalize = (text) => text.toLowerCase().replace(/[ʼ’']/g, "'");
 
-    function pickerMessage(message) {
+    function pickerMessage(message, tone = "error") {
       pickerMsg.textContent = message;
       pickerMsg.classList.toggle("hidden", !message);
+      const info = tone === "info";
+      pickerMsg.classList.toggle("bg-red-50", !info);
+      pickerMsg.classList.toggle("text-red-700", !info);
+      pickerMsg.classList.toggle("bg-linen", info);
+      pickerMsg.classList.toggle("text-sage", info);
+      pickerMsg.setAttribute("role", info ? "status" : "alert");
     }
 
     function renderChips() {
@@ -427,7 +470,7 @@
       const n = family.members.length;
       const row = pickerRow(
         family.title,
-        chosen ? `${chosen.option} · ${formatUAH(chosen.price)}` : `від ${formatUAH(min)} · ${n} ${variantsWord(n)}`,
+        chosen ? `${chosen.option} · ${chosen.undecided ? "від " : ""}${formatUAH(chosen.price)}` : `від ${formatUAH(min)} · ${n} ${variantsWord(n)}`,
         {
           "data-family": family.key,
           "aria-expanded": String(open),
@@ -441,7 +484,7 @@
       box.className = "grid gap-2 border-b border-stone-200 pb-3 pt-1 sm:grid-cols-2";
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", `Варіанти: ${family.title}`);
-      family.members.forEach((s) => {
+      [...family.members, family.consult].forEach((s) => {
         const isChosen = chosen && chosen.id === s.id;
         const option = document.createElement("button");
         option.type = "button";
@@ -451,15 +494,15 @@
         option.setAttribute("aria-label", `${family.title}, ${s.option}, ${formatUAH(s.price)}${isChosen ? ", у візиті — натисніть, щоб прибрати" : ""}`);
         option.className =
           "flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold " +
-          (isChosen ? "border-sage bg-sage text-white" : "border-stone-300 bg-white hover:border-sage");
+          (isChosen ? "border-sage bg-sage text-white" : `${s.undecided ? "border-dashed border-stone-400" : "border-stone-300"} bg-white hover:border-sage`);
         const info = document.createElement("span");
         info.className = "min-w-0";
         const label = document.createElement("span");
         label.className = "block text-sm font-semibold leading-snug";
-        label.textContent = s.option;
+        label.textContent = s.undecided ? "Не знаю, яку обрати" : s.option;
         const meta = document.createElement("span");
         meta.className = `block text-xs ${isChosen ? "text-stone-200" : "text-muted"}`;
-        meta.textContent = metaText(s);
+        meta.textContent = s.undecided ? `Підкаже майстер на консультації · від ${formatUAH(s.price)}` : metaText(s);
         info.append(label, meta);
         const mark = document.createElement("span");
         mark.setAttribute("aria-hidden", "true");
@@ -512,7 +555,8 @@
       pickerList.replaceChildren(...nodes);
       const total = selected.reduce((sum, s) => sum + s.price, 0);
       picker.querySelector("[data-picker-count]").textContent = selected.length ? `Обрано: ${selected.length}` : "Нічого не обрано";
-      picker.querySelector("[data-picker-total]").textContent = selected.length ? formatUAH(total) : "";
+      const approx = selected.some((s) => s.undecided) ? "від " : "";
+      picker.querySelector("[data-picker-total]").textContent = selected.length ? approx + formatUAH(total) : "";
     }
 
     function closePicker() {
@@ -557,7 +601,14 @@
           pickerMessage("");
           render();
         } else {
-          pickerMessage(add(id));
+          const service = byId.get(id);
+          const clash = service && service.slot && selected.find((s) => s.slot === service.slot);
+          const error = add(id);
+          if (!error && clash && clash.family !== service.family) {
+            pickerMessage(`Замінили «${clash.name}» на «${service.name}»: ${service.slotText}.`, "info");
+          } else {
+            pickerMessage(error);
+          }
         }
         if (family) expanded.delete(family); // варіант обрано — згортаємо
         renderPicker();
@@ -638,7 +689,7 @@
           name.textContent = s.name;
           const price = document.createElement("span");
           price.className = "shrink-0 font-semibold";
-          price.textContent = formatUAH(s.price);
+          price.textContent = (s.undecided ? "від " : "") + formatUAH(s.price);
           li.append(name, price);
           return li;
         })
