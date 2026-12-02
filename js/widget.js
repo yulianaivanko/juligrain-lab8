@@ -132,8 +132,8 @@
    * жіноча й підліткова стрижка разом — дивно, тому друга замінює першу.
    */
   const SLOT_RULES = [
-    ["Стрижка", /стрижк/i, "за один візит — одна стрижка"],
-    ["Миття голови", /^Миття голови/i, "за один візит — одне миття голови"],
+    ["Стрижка", /стрижк/i, "стрижку"],
+    ["Миття голови", /^Миття голови/i, "миття голови"],
   ];
 
   const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -251,19 +251,21 @@
       el.serviceError.classList.toggle("hidden", !message);
     }
 
+    /** Обрана послуга, через яку цю обрати не можна (той самий «слот»: стрижка, довжина…), або null. */
+    function blockedBy(service) {
+      if (!service || !service.slot) return null;
+      return selected.find((s) => s.slot === service.slot && s.id !== service.id) || null;
+    }
+    const blockedHint = (service) => (service.slotText ? `Уже обрано ${service.slotText}` : "Уже обрано інший варіант");
+
     /** Додає послугу за id. Повертає текст помилки або "". */
     function add(id) {
       const service = byId.get(id);
       if (!service) return MSG.noService;
       if (selected.some((s) => s.id === service.id)) return MSG.duplicate;
-      // інший варіант тієї самої процедури (довжина, зона, техніка) або друга стрижка — замінюємо, а не додаємо
-      const sameFamily = service.slot ? selected.findIndex((s) => s.slot === service.slot) : -1;
-      if (sameFamily !== -1) {
-        selected[sameFamily] = service;
-        showServiceError("");
-        render();
-        return "";
-      }
+      // інший варіант тієї самої процедури (довжина, зона, техніка) або друга стрижка — не додаємо
+      const taken = blockedBy(service);
+      if (taken) return `У візиті вже є «${taken.name}». Щоб обрати іншу, спершу приберіть цю послугу.`;
       if (selected.length >= MAX_ITEMS) return MSG.tooMany;
       selected.push(service);
       showServiceError("");
@@ -436,7 +438,9 @@
       const icon = document.createElement("span");
       icon.setAttribute("aria-hidden", "true");
       icon.className =
-        state === "chosen"
+        state === "blocked"
+          ? "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-stone-300 text-xl leading-none text-stone-400"
+          : state === "chosen"
           ? "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sage text-white"
           : "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-sage text-xl leading-none text-sage transition group-hover/row:bg-sage group-hover/row:text-white";
       icon.textContent = state === "chosen" ? "✓" : state === "open" ? "−" : "+";
@@ -462,30 +466,50 @@
       return row;
     }
 
+    function disableRow(row) {
+      row.disabled = true;
+      row.classList.remove("hover:bg-linen/70");
+      row.classList.add("cursor-not-allowed", "text-stone-400");
+      row.querySelectorAll(".text-muted").forEach((m) => m.classList.replace("text-muted", "text-stone-400"));
+    }
+
     /** Рядок процедури з варіантами: дотик відкриває вибір довжини / зони / техніки. */
     function familyNodes(family) {
       const chosen = selected.find((s) => s.family === family.key);
-      const open = expanded.has(family.key);
+      const taken = chosen ? null : blockedBy(family.members[0]); // напр. уже обрано іншу стрижку
+      const open = expanded.has(family.key) && !taken;
       const min = Math.min(...family.members.map((s) => s.price));
       const n = family.members.length;
       const row = pickerRow(
         family.title,
-        chosen ? `${chosen.option} · ${chosen.undecided ? "від " : ""}${formatUAH(chosen.price)}` : `від ${formatUAH(min)} · ${n} ${variantsWord(n)}`,
+        chosen
+          ? `${chosen.option} · ${chosen.undecided ? "від " : ""}${formatUAH(chosen.price)}`
+          : taken
+            ? blockedHint(family.members[0])
+            : `від ${formatUAH(min)} · ${n} ${variantsWord(n)}`,
         {
           "data-family": family.key,
           "aria-expanded": String(open),
-          "aria-label": `${family.title}: ${chosen ? `обрано ${chosen.option}` : `оберіть один із ${n} ${variantsWord(n)}`}`,
+          "aria-label": `${family.title}: ${chosen ? `обрано ${chosen.option}` : taken ? `недоступно, ${blockedHint(family.members[0]).toLowerCase()}` : `оберіть один із ${n} ${variantsWord(n)}`}`,
         }
       );
-      row.append(pickerIcon(chosen ? "chosen" : open ? "open" : "add"));
+      if (taken) disableRow(row);
+      row.append(pickerIcon(chosen ? "chosen" : taken ? "blocked" : open ? "open" : "add"));
       if (!open) return [row];
 
       const box = document.createElement("div");
       box.className = "grid gap-2 border-b border-stone-200 pb-3 pt-1 sm:grid-cols-2";
       box.setAttribute("role", "group");
       box.setAttribute("aria-label", `Варіанти: ${family.title}`);
+      if (chosen) {
+        const tip = document.createElement("p");
+        tip.className = "text-xs text-muted sm:col-span-2";
+        tip.textContent = "Щоб обрати інший варіант, спершу зніміть обраний — натисніть на нього ще раз.";
+        box.append(tip);
+      }
       [...family.members, family.consult].forEach((s) => {
         const isChosen = chosen && chosen.id === s.id;
+        const locked = chosen && !isChosen;
         const option = document.createElement("button");
         option.type = "button";
         option.dataset.id = s.id;
@@ -494,14 +518,19 @@
         option.setAttribute("aria-label", `${family.title}, ${s.option}, ${formatUAH(s.price)}${isChosen ? ", у візиті — натисніть, щоб прибрати" : ""}`);
         option.className =
           "flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold " +
-          (isChosen ? "border-sage bg-sage text-white" : `${s.undecided ? "border-dashed border-stone-400" : "border-stone-300"} bg-white hover:border-sage`);
+          (isChosen
+            ? "border-sage bg-sage text-white"
+            : locked
+              ? `${s.undecided ? "border-dashed" : ""} cursor-not-allowed border-stone-200 bg-stone-100 text-stone-400`
+              : `${s.undecided ? "border-dashed border-stone-400" : "border-stone-300"} bg-white hover:border-sage`);
+        if (locked) option.disabled = true;
         const info = document.createElement("span");
         info.className = "min-w-0";
         const label = document.createElement("span");
         label.className = "block text-sm font-semibold leading-snug";
         label.textContent = s.undecided ? "Не знаю, яку обрати" : s.option;
         const meta = document.createElement("span");
-        meta.className = `block text-xs ${isChosen ? "text-stone-200" : "text-muted"}`;
+        meta.className = `block text-xs ${isChosen ? "text-stone-200" : locked ? "text-stone-400" : "text-muted"}`;
         meta.textContent = s.undecided ? `Підкаже майстер на консультації · від ${formatUAH(s.price)}` : metaText(s);
         info.append(label, meta);
         const mark = document.createElement("span");
@@ -525,12 +554,14 @@
           if (!s.family) {
             if (query && !normalize(s.name).includes(query)) return;
             const chosen = selected.some((x) => x.id === s.id);
-            const row = pickerRow(s.name, metaText(s), {
+            const taken = chosen ? null : blockedBy(s);
+            const row = pickerRow(s.name, taken ? `${metaText(s)} · ${blockedHint(s)}` : metaText(s), {
               "data-id": s.id,
               "aria-pressed": String(chosen),
-              "aria-label": `${s.name}, ${formatUAH(s.price)}${chosen ? ", у візиті — натисніть, щоб прибрати" : ""}`,
+              "aria-label": `${s.name}, ${formatUAH(s.price)}${chosen ? ", у візиті — натисніть, щоб прибрати" : taken ? `, недоступно: ${blockedHint(s).toLowerCase()}` : ""}`,
             });
-            row.append(pickerIcon(chosen ? "chosen" : "add"));
+            if (taken) disableRow(row);
+            row.append(pickerIcon(chosen ? "chosen" : taken ? "blocked" : "add"));
             rows.push(row);
             return;
           }
@@ -601,14 +632,7 @@
           pickerMessage("");
           render();
         } else {
-          const service = byId.get(id);
-          const clash = service && service.slot && selected.find((s) => s.slot === service.slot);
-          const error = add(id);
-          if (!error && clash && clash.family !== service.family) {
-            pickerMessage(`Замінили «${clash.name}» на «${service.name}»: ${service.slotText}.`, "info");
-          } else {
-            pickerMessage(error);
-          }
+          pickerMessage(add(id));
         }
         if (family) expanded.delete(family); // варіант обрано — згортаємо
         renderPicker();
