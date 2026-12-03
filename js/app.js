@@ -61,7 +61,12 @@ if ("IntersectionObserver" in window) {
 
 // Видимий фокус для вбудованих відео й карти. Коли фокус клавіатури переходить усередину
 // iframe, сам елемент не отримує :focus, тому позначаємо його класом, поки фокус всередині.
+// Лише для клавіатури: після дотику чи кліку рамка не потрібна.
+let keyboardUser = false;
+document.addEventListener("keydown", (e) => { if (e.key === "Tab") keyboardUser = true; }, true);
+document.addEventListener("pointerdown", () => { keyboardUser = false; }, true);
 window.addEventListener("blur", () => setTimeout(() => {
+  if (!keyboardUser) return;
   const active = document.activeElement;
   if (active && active.tagName === "IFRAME") active.classList.add("iframe-focused");
 }));

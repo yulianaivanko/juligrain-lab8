@@ -178,7 +178,7 @@ input, textarea, select, [contenteditable="true"] { caret-color: auto; }
 .time-grid { display: none; }
 @media (pointer: coarse) {
   #calc-time { display: none; }
-  .time-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .time-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; min-height: 216px; }
   .time-grid label { position: relative; cursor: pointer; }
   .time-grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .time-grid span { display: flex; min-height: 48px; align-items: center; justify-content: center; border: 1px solid #d6d3d1; border-radius: .5rem; background: #fff; font-size: .875rem; white-space: nowrap; }
@@ -189,3 +189,10 @@ input, textarea, select, [contenteditable="true"] { caret-color: auto; }
   #calc-date.is-empty::-webkit-datetime-edit, #calc-date.is-empty::-webkit-date-and-time-value { color: transparent; }
   #calc-date.is-empty::before { content: "Оберіть дату"; position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #62665f; }
 }
+
+/* ЛР 12. Кнопки й посилання не менші за 48 px на сенсорному екрані; темніша підказка (5,86:1) */
+@media (pointer: coarse) {
+  button, summary, .navigation a, footer a, a.min-h-11, a.inline-flex { min-height: 48px !important; }
+  .menu-toggle, .reviews-prev, .reviews-next, dialog button.h-11.w-11 { width: 48px; height: 48px; }
+}
+input::placeholder, textarea::placeholder { color: #62665f !important; opacity: 1 !important; }

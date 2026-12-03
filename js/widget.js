@@ -764,7 +764,7 @@
         }
         const button = bookingForm.querySelector('[type="submit"]');
         button.disabled = true;
-        button.textContent = "Надсилаємо…";
+        button.textContent = "Перевіряємо…";
         setTimeout(() => {
           button.disabled = false;
           button.textContent = "Підтвердити запис";
@@ -772,7 +772,7 @@
           const title = dialog.querySelector("[data-booking-done-title]");
           title.textContent = `Дякуємо, ${name}!`;
           dialog.querySelector("[data-booking-done-text]").textContent =
-            `Запис прийнято. Адміністраторка зателефонує на номер ${phoneField.input.value}, щоб підтвердити час.`;
+            "Це демонстрація для навчального проєкту: дані нікуди не надсилаються. Щоб записатися насправді, зателефонуйте в салон.";
           dialog.querySelector('[data-booking-step="form"]').classList.add("hidden");
           dialog.querySelector('[data-booking-step="done"]').classList.remove("hidden");
           title.focus();
@@ -833,7 +833,24 @@
     render();
   }
 
-  const start = () => document.querySelectorAll("[data-visit-calculator]").forEach(initCalculator);
+  // Запуск відкладено: калькулятор внизу сторінки й не має гальмувати перший екран.
+  let started = false;
+  const run = () => {
+    if (started) return;
+    started = true;
+    document.querySelectorAll("[data-visit-calculator]").forEach(initCalculator);
+  };
+  const start = () => {
+    const root = document.querySelector("[data-visit-calculator]");
+    if (!root || !("IntersectionObserver" in window)) return run();
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      run();
+    }, { rootMargin: "800px 0px" });
+    observer.observe(root);
+    ["pointerdown", "keydown"].forEach((type) => window.addEventListener(type, run, { once: true, capture: true }));
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
