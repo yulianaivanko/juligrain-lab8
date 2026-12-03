@@ -165,3 +165,11 @@ summary { -webkit-user-select: none; user-select: none; caret-color: transparent
    а не після кліку по заголовках і тексту сторінки. */
 body { caret-color: transparent; }
 input, textarea, select, [contenteditable="true"] { caret-color: auto; }
+
+/* ЛР 12. iPhone Safari: 1vh не враховує панелі браузера, тому верх вікна ховався під адресою.
+   svh — висота екрана з видимими панелями. vh лишається запасним для старих браузерів. */
+@supports (height: 1svh) {
+  .price-dialog { max-height: min(85svh, 52rem); }
+  #service-picker { height: min(88svh, 48rem); max-height: min(88svh, 48rem); }
+  #booking-dialog { max-height: min(92svh, 48rem); }
+}
