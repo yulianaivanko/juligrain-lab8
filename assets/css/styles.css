@@ -173,3 +173,19 @@ input, textarea, select, [contenteditable="true"] { caret-color: auto; }
   #service-picker { height: min(88svh, 48rem); max-height: min(88svh, 48rem); }
   #booking-dialog { max-height: min(92svh, 48rem); }
 }
+
+/* ЛР 12. Телефон: кнопки часу замість системного списку та підказка в порожньому полі дати */
+.time-grid { display: none; }
+@media (pointer: coarse) {
+  #calc-time { display: none; }
+  .time-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .time-grid label { position: relative; cursor: pointer; }
+  .time-grid input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .time-grid span { display: flex; min-height: 48px; align-items: center; justify-content: center; border: 1px solid #d6d3d1; border-radius: .5rem; background: #fff; font-size: .875rem; white-space: nowrap; }
+  .time-grid input:checked + span { border-color: #2c3531; background: #2c3531; color: #fff; }
+  .time-grid input:focus-visible + span { outline: 3px solid #8c7a6b; outline-offset: 2px; }
+  #calc-date { position: relative; }
+  #calc-date.is-empty { color: transparent; }
+  #calc-date.is-empty::-webkit-datetime-edit, #calc-date.is-empty::-webkit-date-and-time-value { color: transparent; }
+  #calc-date.is-empty::before { content: "Оберіть дату"; position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #62665f; }
+}

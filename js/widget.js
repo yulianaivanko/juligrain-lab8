@@ -359,7 +359,7 @@
       if (el.date) setError(el.date, el.dateError, date.error || "");
       el.send.disabled = !selected.length || Boolean(recipient.error) || Boolean(date.error);
       if (el.openLabel) el.openLabel.textContent = selected.length ? "Додати ще послугу" : "Обрати послуги";
-      if (el.openHint) el.openHint.textContent = selected.length ? `Обрано: ${selected.length} з ${MAX_ITEMS}` : "Пошук по всьому прайсу салону";
+      if (el.openHint) el.openHint.textContent = selected.length ? `Обрано: ${selected.length} з ${MAX_ITEMS}` : "Пошук по прайсу";
       if (picker && picker.open) renderPicker();
     }
 
@@ -749,6 +749,7 @@
       if (el.recipient) el.recipient.value = "";
       if (el.date) el.date.value = "";
       if (el.time) el.time.value = "";
+      syncFields();
       bookingForm.reset();
       render();
     }
@@ -800,7 +801,29 @@
     el.form.addEventListener("submit", (event) => event.preventDefault());
     if (el.gift) el.gift.addEventListener("change", render);
     if (el.recipient) el.recipient.addEventListener("input", render);
+    // Телефон: системний список часу (на Android — темний на весь екран) замінено кнопками.
+    // Значення зберігається в тому самому <select>, тому решта логіки не змінюється.
+    const timeGrid = document.querySelector('[data-calc="time-grid"]');
+    if (timeGrid && el.time) {
+      [...el.time.options].forEach((option) => {
+        const label = document.createElement("label");
+        const input = Object.assign(document.createElement("input"), { type: "radio", name: "time-choice", value: option.value, checked: option.selected });
+        input.addEventListener("change", () => { el.time.value = input.value; });
+        const text = document.createElement("span");
+        text.textContent = option.textContent;
+        label.append(input, text);
+        timeGrid.append(label);
+      });
+    }
+    function syncFields() {
+      if (el.date) el.date.classList.toggle("is-empty", !el.date.value);
+      if (timeGrid && el.time) timeGrid.querySelectorAll("input").forEach((i) => { i.checked = i.value === el.time.value; });
+    }
+    syncFields();
+    if (el.time) el.time.addEventListener("change", syncFields);
     if (el.date) {
+      el.date.addEventListener("input", syncFields);
+      el.date.addEventListener("change", syncFields);
       el.date.min = todayISO();
       el.date.addEventListener("input", render);
       el.date.addEventListener("change", render);

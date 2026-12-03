@@ -9,7 +9,7 @@
     <link rel="preload" href="assets/images/hero-background.avif" as="image" type="image/avif" fetchpriority="high" />
     <title>Студія краси JuliGrain у Львові | Онлайн-запис</title>
     <!-- Один мініфікований CSS: шрифти, Tailwind, hero і стилі плагінів -->
-    <link rel="stylesheet" href="css/site.min.css?v=20261203a" />
+    <link rel="stylesheet" href="css/site.min.css?v=20261203b" />
     <!-- CSS Swiper і Fancybox не блокують рендер: plugins.js підвантажує їх біля секцій -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="icon" href="assets/icons/logo.svg" type="image/svg+xml" />
@@ -912,7 +912,7 @@
                     <button type="button" data-calc="open" aria-haspopup="dialog" aria-describedby="calc-service-error" class="group flex min-h-[4.75rem] w-full items-center justify-between gap-4 rounded-xl border border-dashed border-sage/50 bg-white px-4 py-3 text-left transition duration-200 hover:border-sage hover:bg-linen focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none">
                       <span class="flex min-w-0 items-center gap-3">
                         <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sage text-2xl leading-none text-white transition-transform duration-200 group-hover:rotate-90 motion-reduce:transition-none" aria-hidden="true">+</span>
-                        <span class="min-w-0"><span class="block truncate font-semibold text-sage" data-calc="open-label">Обрати послуги</span><span class="block truncate text-sm text-muted" data-calc="open-hint">Пошук по всьому прайсу салону</span></span>
+                        <span class="min-w-0"><span class="block truncate font-semibold text-sage" data-calc="open-label">Обрати послуги</span><span class="block truncate text-sm text-muted" data-calc="open-hint">Пошук по прайсу</span></span>
                       </span>
                       <svg class="h-5 w-5 shrink-0 text-muted transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none" viewbox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"></path></svg>
                     </button>
@@ -927,8 +927,9 @@
                       <div class="min-h-[1.75rem]"><p id="calc-date-error" class="hidden pt-1.5 text-sm font-medium text-red-700" role="alert" data-calc="date-error"></p></div>
                     </div>
                     <div class="min-w-0">
-                      <label for="calc-time" class="mb-2 block text-sm font-semibold text-sage">Бажаний час</label>
+                      <label for="calc-time" id="calc-time-label" class="mb-2 block text-sm font-semibold text-sage">Бажаний час</label>
                       <select id="calc-time" name="time" data-calc="time" class="form-field block h-12 min-h-12 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-4 py-3 text-base text-sage transition duration-200 hover:border-stone-400 focus:border-sage focus:outline-none focus:ring-2 focus:ring-gold/60 motion-reduce:transition-none"><option value="">Будь-який</option><option value="09:00">09:00</option><option value="10:00">10:00</option><option value="11:00">11:00</option><option value="12:00">12:00</option><option value="13:00">13:00</option><option value="14:00">14:00</option><option value="15:00">15:00</option><option value="16:00">16:00</option><option value="17:00">17:00</option><option value="18:00">18:00</option><option value="19:00">19:00</option></select>
+                      <div class="time-grid" role="radiogroup" aria-labelledby="calc-time-label" data-calc="time-grid"></div>
                     </div>
                   </div>
 
@@ -1474,6 +1475,6 @@
     <script src="https://cdn.jsdelivr.net/npm/typed.js@2.1.0/dist/typed.umd.js" defer></script>
     <script src="assets/js/plugins.min.js?v=20261202d" defer></script>
     <!-- Калькулятор візиту -->
-    <script src="js/widget.min.js?v=20261202d" defer></script>
+    <script src="js/widget.min.js?v=20261203b" defer></script>
   </body>
 </html>
